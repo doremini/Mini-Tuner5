@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Piano Inharmonicity Tuner</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500&display=swap');
+:root{--bg:#f0f3f8;--surf:#ffffff;--surf2:#e8edf5;--border:#d0d8e8;--ivory:#1e2330;--ivory-d:#667085;--gold:#2563eb;--gold-d:#c3d4f8;--red:#dc2626;--green:#16a34a;--blue:#2563eb;--text:#2d3340;--text-d:#8892a4;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-weight:400;height:100%;overflow:hidden;}
+
+/* PORTRAIT */
+#pv{display:flex;flex-direction:column;align-items:center;width:100%;height:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom,16px);background:var(--bg);}
+#pv header{width:100%;max-width:560px;padding:20px 18px 0;text-align:center;flex-shrink:0;}
+#pv main{width:100%;max-width:560px;padding:16px 12px 40px;display:flex;flex-direction:column;gap:12px;flex-shrink:0;}
+
+/* LANDSCAPE */
+#lv{display:none;width:100%;height:100%;overflow:hidden;}
+.lswrap{display:grid;grid-template-columns:2fr 1fr;height:100%;}
+.lsl{display:flex;flex-direction:column;padding:8px 10px 8px 14px;gap:7px;overflow-y:auto;border-right:1px solid var(--border);}
+.lsr{display:flex;flex-direction:column;padding:8px 12px 8px 8px;gap:7px;overflow:hidden;}
+.lskb{flex:1;display:flex;flex-direction:column;gap:5px;min-height:0;}
+
+/* COMMON */
+.ltag{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold);margin-bottom:4px;}
+h1{font-family:'Playfair Display',serif;font-size:clamp(20px,4.5vw,28px);color:var(--ivory);line-height:1.15;}
+
+.card{background:var(--surf);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(30,40,80,0.06);}
+.slbl{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;}
+
+/* SIZE GRID */
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+.sbtn{background:var(--surf2);border:1px solid var(--border);border-radius:9px;padding:9px 4px 7px;cursor:pointer;text-align:center;transition:border-color .15s,background .15s,box-shadow .15s;}
+.sbtn:hover{border-color:var(--gold-d);}.sbtn.active{background:var(--gold-d);border-color:var(--gold);}
+.sbtn .sn{font-family:'Playfair Display',serif;font-size:11px;color:var(--ivory);display:block;}
+.sbtn .sd{font-size:8px;color:var(--ivory-d);display:block;margin-top:1px;line-height:1.3;}
+.sbtn .sv{font-family:'DM Mono',monospace;font-size:7px;color:var(--gold-d);display:block;margin-top:3px;}
+.sbtn.active .sv{color:var(--gold);}
+
+/* NOTE DISPLAY */
+.nbig{display:flex;flex-direction:column;align-items:center;gap:3px;}
+.nrow{display:flex;align-items:baseline;gap:5px;}
+.nltr{font-family:'Playfair Display',serif;font-size:70px;line-height:1;color:var(--ivory);transition:color .2s;min-width:65px;text-align:center;font-weight:700;}
+.nltr.tune{color:var(--green);}.nltr.sharp{color:var(--red);}.nltr.flat{color:var(--blue);}
+.noct{font-family:'DM Mono',monospace;font-size:24px;color:var(--gold);}
+.knum{font-family:'DM Mono',monospace;font-size:11px;color:var(--text-d);}
+.knum span{font-size:18px;font-weight:500;color:var(--gold);}
+.frow{font-family:'DM Mono',monospace;font-size:10px;color:var(--ivory-d);text-align:center;letter-spacing:.03em;}
+.frow em{color:var(--ivory);font-style:normal;}
+
+/* FLOW BAR */
+.bsec{display:flex;flex-direction:column;gap:5px;}
+.bcw{position:relative;width:100%;height:120px;}
+.fcanv{width:100%;height:120px;border-radius:9px;display:block;}
+.covr{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'DM Mono',monospace;font-size:22px;font-weight:500;pointer-events:none;letter-spacing:-.02em;text-shadow:0 2px 12px #000e;transition:color .2s;white-space:nowrap;background:rgba(240,243,248,0.75);padding:2px 8px;border-radius:6px;}
+.covr.sharp{color:var(--red);}.covr.flat{color:var(--blue);}.covr.tune{color:var(--green);}
+.blbls{display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:8px;color:var(--text-d);padding:0 2px;}
+.stxt{font-size:10px;color:var(--ivory-d);text-align:center;letter-spacing:.05em;min-height:13px;}
+
+/* NEARBY */
+.nstrip{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;}
+.nnt{background:var(--surf2);border:1px solid var(--border);border-radius:7px;padding:6px 7px;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:42px;cursor:pointer;transition:border-color .15s,background .15s;}
+.nnt:hover{border-color:var(--gold-d);}
+.nnt.cl{background:#f0faf4;border-color:var(--green);}
+.nnt.cl.sc{background:#fff5f5;border-color:var(--red);}
+.nnt.cl.fc{background:#eff4ff;border-color:var(--blue);}
+.nnt .nn{font-family:'Playfair Display',serif;font-size:13px;color:var(--ivory);}
+.nnt .nk{font-family:'DM Mono',monospace;font-size:7px;color:var(--text-d);}
+.nnt .nc{font-family:'DM Mono',monospace;font-size:8px;color:var(--ivory-d);}
+.nnt.cl .nc.tune{color:var(--green);}.nnt.cl .nc.sharp{color:var(--red);}.nnt.cl .nc.flat{color:var(--blue);}
+
+/* KEYBOARD */
+.kbwrap{position:relative;border-radius:10px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;border:1px solid var(--border);}
+.kbwrap canvas{display:block;width:100%;}
+.ktlbl{font-family:'DM Mono',monospace;font-size:9px;color:var(--text-d);text-align:center;margin-top:3px;min-height:12px;}
+
+/* KEY SELECTOR */
+.kscrl{display:flex;gap:4px;overflow-x:auto;padding-bottom:3px;scrollbar-width:none;}
+.kscrl::-webkit-scrollbar{display:none;}
+.kbtn{flex-shrink:0;width:34px;height:46px;border-radius:7px;border:1px solid var(--border);background:var(--surf2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:border-color .12s,background .12s;}
+.kbtn.bk{background:#2d3348;color:#fff;}.kbtn:hover{border-color:var(--gold-d);}.kbtn.active{background:var(--gold-d);border-color:var(--gold);}
+.kbtn .kn{font-family:'Playfair Display',serif;font-size:11px;color:var(--ivory);}
+.orow{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px;}
+.obtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surf2);color:var(--ivory);font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color .12s;}
+.obtn:hover:not(:disabled){border-color:var(--gold);}.obtn:disabled{opacity:.28;cursor:default;}
+.olbl{font-family:'DM Mono',monospace;font-size:19px;color:var(--ivory);min-width:24px;text-align:center;}
+
+/* INH INFO */
+.igrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;}
+.icell{background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:9px 6px;text-align:center;}
+.icell .iv{font-family:'DM Mono',monospace;font-size:13px;color:var(--gold);display:block;margin-bottom:2px;}
+.icell .il{font-size:8px;color:var(--ivory-d);line-height:1.4;}
+
+/* A4 PITCH INPUT */
+.a4wrap{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:10px;}
+.a4lbl{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);}
+.a4inp{background:var(--surf2);border:1px solid var(--border);border-radius:8px;color:var(--ivory);font-family:'DM Mono',monospace;font-size:15px;font-weight:500;width:70px;text-align:center;padding:5px 6px;outline:none;transition:border-color .15s;}
+.a4inp:focus{border-color:var(--gold);}
+.a4unit{font-family:'DM Mono',monospace;font-size:10px;color:var(--ivory-d);}
+.a4hint{font-family:'DM Mono',monospace;font-size:8px;color:var(--text-d);text-align:center;margin-top:3px;}
+
+/* START BUTTON */
+.stbtn{width:100%;padding:15px;border-radius:12px;border:none;background:var(--gold);color:#ffffff;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.13em;text-transform:uppercase;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s;flex-shrink:0;box-shadow:0 2px 8px rgba(37,99,235,0.25);}
+.stbtn:hover{background:#1d4ed8;box-shadow:0 4px 14px rgba(37,99,235,0.35);}
+.stbtn.on{background:var(--red);color:#fff;border:none;box-shadow:0 2px 8px rgba(220,38,38,0.25);}
+.stbtn.on:hover{background:#b91c1c;}
+
+/* TOAST */
+/* INHARMONICITY CURVE OVERLAY */
+#inh-overlay{display:none;position:fixed;inset:0;background:rgba(240,243,248,0.96);z-index:9000;flex-direction:column;align-items:center;justify-content:center;padding:20px;cursor:pointer;}
+#inh-overlay.show{display:flex;}
+.inh-title{font-family:'Playfair Display',serif;font-size:18px;color:var(--ivory);margin-bottom:4px;text-align:center;}
+.inh-sub{font-family:'DM Mono',monospace;font-size:10px;color:var(--ivory-d);letter-spacing:.15em;text-transform:uppercase;margin-bottom:16px;text-align:center;}
+#inh-canvas{border-radius:14px;border:1px solid var(--border);box-shadow:0 4px 20px rgba(30,40,80,0.10);max-width:560px;width:100%;}
+.inh-close{margin-top:14px;font-family:'DM Mono',monospace;font-size:10px;color:var(--ivory-d);letter-spacing:.12em;}
+
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(60px);background:var(--ivory);border:none;color:#fff;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;padding:10px 20px;border-radius:20px;transition:transform .3s ease,opacity .3s ease;opacity:0;pointer-events:none;z-index:9999;white-space:nowrap;box-shadow:0 4px 16px rgba(30,40,80,0.18);}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+
+@media (orientation:landscape) and (max-height:480px){
+  .nltr{font-size:48px;}.noct{font-size:19px;}.bcw{height:88px;}.fcanv{height:88px;}
+}
+</style>
+</head>
+<body>
+
+<!-- PORTRAIT -->
+<div id="pv">
+  <header>
+    <p class="ltag">Piano Inharmonicity Tuner</p>
+    <h1>피아노 인하모니시티 튜너</h1>
+  </header>
+  <main>
+    <div class="card"><div class="slbl">피아노 사이즈 <span style="color:var(--text-d);font-size:8px;letter-spacing:.05em">더블클릭 → 조율 곡선</span></div><div class="sgrid" id="p-sg"></div></div>
+    <div class="card">
+      <div class="slbl">음정 편차 (cents)</div>
+      <div class="bsec">
+        <div class="bcw"><canvas class="fcanv" id="p-fc"></canvas><div class="covr" id="p-co">— ¢</div></div>
+        <div class="blbls"><span>♭−50</span><span>−30</span><span>−10</span><span>0</span><span>+10</span><span>+30</span><span>+50♯</span></div>
+        <div class="stxt" id="p-st">마이크를 시작하세요</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="slbl">감지된 음</div>
+      <div class="nbig">
+        <div class="nrow"><span class="nltr" id="p-nl">—</span><span class="noct" id="p-no"></span></div>
+        <div class="knum">건반 <span id="p-kn">—</span> / 88</div>
+        <div class="frow" id="p-fr">대기 중…</div>
+      </div>
+    </div>
+    <div class="card"><div class="slbl">인접 음정</div><div class="nstrip" id="p-ns"></div></div>
+    <div class="card" style="padding:12px">
+      <div class="slbl">건반 위치 <span style="color:var(--text-d);font-size:8px">(터치 → 기준음 설정)</span></div>
+      <div class="kbwrap" id="p-kw" style="aspect-ratio:52/8"><canvas id="p-kc"></canvas></div>
+      <div class="ktlbl" id="p-kl">—</div>
+    </div>
+    <div class="card">
+      <div class="slbl">기준음 설정</div>
+      <div class="kscrl" id="p-ks"></div>
+      <div class="orow">
+        <button class="obtn" id="p-od">−</button>
+        <span class="olbl" id="p-ol">4</span>
+        <button class="obtn" id="p-ou">+</button>
+      </div>
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+        <div class="slbl" style="margin-bottom:6px">A4 기준 피치</div>
+        <div class="a4wrap">
+          <span class="a4lbl">A4 =</span>
+          <input class="a4inp" id="p-a4" type="number" min="435" max="450" step="0.5" value="442">
+          <span class="a4unit">Hz</span>
+        </div>
+        <div class="a4hint">435 ~ 450 Hz • 기본값 442 Hz</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="slbl">인하모니시티 정보</div>
+      <div class="igrid">
+        <div class="icell"><span class="iv" id="p-ib">—</span><span class="il">계수 B (×10⁻⁴)</span></div>
+        <div class="icell"><span class="iv" id="p-ic">—</span><span class="il">스트레치 (cents)</span></div>
+        <div class="icell"><span class="iv" id="p-it">—</span><span class="il">목표 주파수 (Hz)</span></div>
+      </div>
+    </div>
+    <button class="stbtn" id="p-sb">🎹 마이크 시작</button>
+  </main>
+</div>
+
+<!-- LANDSCAPE -->
+<div id="lv">
+  <div class="lswrap">
+    <div class="lsl">
+      <div style="text-align:center;padding:4px 0 2px;flex-shrink:0">
+        <div class="ltag">Piano Tuner</div>
+        <div style="font-family:'Playfair Display',serif;font-size:14px;color:var(--ivory);font-weight:700">인하모니시티 튜너</div>
+      </div>
+      <div class="card" style="padding:10px;flex-shrink:0">
+        <div class="slbl" style="margin-bottom:7px">사이즈 <span style="color:var(--text-d);font-size:8px">더블클릭→곡선</span></div>
+        <div class="sgrid" id="l-sg"></div>
+      </div>
+      <div class="card" style="padding:10px;flex-shrink:0">
+        <div class="nbig">
+          <div class="nrow"><span class="nltr" id="l-nl">—</span><span class="noct" id="l-no"></span></div>
+          <div class="knum">건반 <span id="l-kn">—</span> / 88</div>
+          <div class="frow" id="l-fr">대기 중…</div>
+        </div>
+      </div>
+      <div class="card" style="padding:10px;flex-shrink:0">
+        <div class="slbl" style="margin-bottom:6px">음정 편차 (cents)</div>
+        <div class="bsec">
+          <div class="bcw"><canvas class="fcanv" id="l-fc"></canvas><div class="covr" id="l-co">— ¢</div></div>
+          <div class="blbls"><span>♭−50</span><span>−30</span><span>−10</span><span>0</span><span>+10</span><span>+30</span><span>+50♯</span></div>
+          <div class="stxt" id="l-st">마이크를 시작하세요</div>
+        </div>
+      </div>
+      <div class="card" style="padding:10px;flex-shrink:0">
+        <div class="igrid">
+          <div class="icell"><span class="iv" id="l-ib">—</span><span class="il">B (×10⁻⁴)</span></div>
+          <div class="icell"><span class="iv" id="l-ic">—</span><span class="il">스트레치¢</span></div>
+          <div class="icell"><span class="iv" id="l-it">—</span><span class="il">목표 Hz</span></div>
+        </div>
+      </div>
+      <button class="stbtn" id="l-sb">🎹 마이크 시작</button>
+    </div>
+    <div class="lsr">
+      <div class="lskb">
+        <div class="slbl" style="flex-shrink:0;margin-bottom:4px">건반 위치 <span style="color:var(--text-d);font-size:8px">(터치 → 기준음 설정)</span></div>
+        <div class="kbwrap" id="l-kw" style="flex:1;min-height:55px;max-height:120px"><canvas id="l-kc"></canvas></div>
+        <div class="ktlbl" id="l-kl">—</div>
+      </div>
+      <div class="card" style="padding:10px;flex-shrink:0">
+        <div class="slbl" style="margin-bottom:6px">인접 음정</div>
+        <div class="nstrip" id="l-ns"></div>
+      </div>
+      <div class="card" style="padding:10px;flex-shrink:0">
+        <div class="slbl" style="margin-bottom:6px">기준음 설정</div>
+        <div class="kscrl" id="l-ks"></div>
+        <div class="orow" style="margin-top:8px">
+          <button class="obtn" id="l-od">−</button>
+          <span class="olbl" id="l-ol">4</span>
+          <button class="obtn" id="l-ou">+</button>
+        </div>
+        <div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px">
+          <div class="slbl" style="margin-bottom:5px">A4 기준 피치</div>
+          <div class="a4wrap">
+            <span class="a4lbl">A4 =</span>
+            <input class="a4inp" id="l-a4" type="number" min="435" max="450" step="0.5" value="442">
+            <span class="a4unit">Hz</span>
+          </div>
+          <div class="a4hint">435 ~ 450 Hz</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- INHARMONICITY CURVE OVERLAY -->
+<div id="inh-overlay">
+  <div class="inh-title" id="inh-ov-title">인하모니시티 조율 곡선</div>
+  <div class="inh-sub" id="inh-ov-sub">—</div>
+  <canvas id="inh-canvas" height="340"></canvas>
+  <div class="inh-close">화면을 클릭하면 돌아갑니다</div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────
+const PSZ = [
+  {id:'spinet', name:'Spinet',     desc:'스피넷 ~91cm',    B:28,  lbl:'28×10⁻⁴'},
+  {id:'console',name:'Console',    desc:'콘솔 ~107cm',     B:20,  lbl:'20×10⁻⁴'},
+  {id:'studio', name:'Studio',     desc:'스튜디오 ~122cm', B:14,  lbl:'14×10⁻⁴'},
+  {id:'baby',   name:'Baby Grand', desc:'베이비 ~150cm',   B:9,   lbl:'9×10⁻⁴'},
+  {id:'medium', name:'Medium Grd', desc:'미디엄 ~180cm',   B:6,   lbl:'6×10⁻⁴'},
+  {id:'concert',name:'Concert',    desc:'콘서트 ~274cm',   B:2.5, lbl:'2.5×10⁻⁴'},
+];
+const NN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const BI = new Set([1,3,6,8,10]);
+
+let selSz=PSZ[3], selNI=9, selOct=4, isRun=false, isLS=false;
+let AC, AN, MS, RI, A4ref = 442;
+const BUF = 8192;
+
+function mOf(ni,o)  { return 12+o*12+ni; }
+function etF(m)     { return A4ref*Math.pow(2,(m-69)/12); }
+function m2k(m)     { return m-20; }
+function kv(k)      { return k>=1&&k<=88; }
+function sC(m,B)    { return (B*1e-4)*50*(m-69)/12; }
+function tF(m,B)    { return etF(m)*Math.pow(2,sC(m,B)/1200); }
+
+// ── ORIENTATION ──────────────────────────────────────────
+function chkOri() {
+  const ls = (window.innerWidth > window.innerHeight && window.innerHeight < 560);
+  if (ls === isLS) return;
+  isLS = ls;
+  document.getElementById('pv').style.display = ls ? 'none' : 'flex';
+  document.getElementById('lv').style.display = ls ? 'block' : 'none';
+  setTimeout(() => { rszAll(); drawKB(lastAM); }, 80);
+}
+window.addEventListener('resize', chkOri);
+window.addEventListener('orientationchange', () => setTimeout(chkOri, 150));
+
+// ── BUILDERS ─────────────────────────────────────────────
+function bldSG() {
+  ['p','l'].forEach(px => {
+    const g = document.getElementById(px+'-sg'); if (!g) return;
+    g.innerHTML = '';
+    PSZ.forEach(sz => {
+      const b = document.createElement('button');
+      b.className = 'sbtn'+(sz.id===selSz.id?' active':'');
+      b.innerHTML = '<span class="sn">'+sz.name+'</span><span class="sd">'+sz.desc+'</span><span class="sv">B≈'+sz.lbl+'</span>';
+      b.onclick = () => { selSz=sz; bldSG(); rifI(); };
+      b.ondblclick = (e) => { e.preventDefault(); showInhOverlay(sz); };
+      // Double-tap for mobile
+      let _tap=0;
+      b.addEventListener('touchend', (e)=>{
+        const now=Date.now();
+        if(now-_tap<350){ e.preventDefault(); showInhOverlay(sz); }
+        _tap=now;
+      });
+      g.appendChild(b);
+    });
+  });
+}
+
+function bldKS() {
+  ['p','l'].forEach(px => {
+    const w = document.getElementById(px+'-ks'); if (!w) return;
+    w.innerHTML = '';
+    NN.forEach((n,i) => {
+      const b = document.createElement('button');
+      b.className = 'kbtn'+(BI.has(i)?' bk':'')+(i===selNI?' active':'');
+      b.innerHTML = '<span class="kn">'+n+'</span>';
+      b.onclick = () => { selNI=i; bldKS(); rifI(); showToast('기준음: '+n+selOct); };
+      w.appendChild(b);
+    });
+  });
+}
+
+function updOct() {
+  ['p','l'].forEach(px => {
+    const l=document.getElementById(px+'-ol');
+    const d=document.getElementById(px+'-od');
+    const u=document.getElementById(px+'-ou');
+    if(l) l.textContent=selOct;
+    if(d) d.disabled=(selOct<=0);
+    if(u) u.disabled=(selOct>=8);
+  });
+  rifI();
+}
+
+['p','l'].forEach(px => {
+  document.getElementById(px+'-od').onclick = () => { if(selOct>0){selOct--;updOct();showToast('옥타브 '+selOct);} };
+  document.getElementById(px+'-ou').onclick = () => { if(selOct<8){selOct++;updOct();showToast('옥타브 '+selOct);} };
+});
+
+function rifI() {
+  const m=mOf(selNI,selOct), B=selSz.B, sc=sC(m,B), tf=tF(m,B);
+  ['p','l'].forEach(px => {
+    const e=document.getElementById(px+'-ib'); if(!e) return;
+    e.textContent = B.toFixed(1);
+    document.getElementById(px+'-ic').textContent = (sc>=0?'+':'')+sc.toFixed(2)+' ¢';
+    document.getElementById(px+'-it').textContent = tf.toFixed(2)+' Hz';
+  });
+  bldKS();
+}
+
+// ── TOAST ─────────────────────────────────────────────────
+let TT;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(TT); TT = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ── FLOW BAR ──────────────────────────────────────────────
+const FC = {};
+let FH=[], SP=[], TF2=0;
+const FM=120, FTH=8;
+
+function iFCs() {
+  ['p','l'].forEach(px => {
+    const c=document.getElementById(px+'-fc');
+    if(c) FC[px]={c, x:c.getContext('2d')};
+  });
+}
+function rszFC(px) {
+  const f=FC[px]; if(!f||!f.c.offsetWidth) return;
+  f.c.width=f.c.offsetWidth*devicePixelRatio;
+  f.c.height=f.c.offsetHeight*devicePixelRatio;
+}
+function pshF(p,cl) { FH.push({p,cl}); if(FH.length>FM) FH.shift(); }
+
+function spnS(cx,cy) {
+  for(let i=0;i<18;i++){
+    const a=Math.random()*Math.PI*2, s=1+Math.random()*2.6;
+    SP.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:1.3+Math.random()*2,a:1,lf:26+Math.random()*16});
+  }
+}
+function stpS() {
+  SP = SP.filter(s=>s.lf>0);
+  SP.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=0.07;s.a-=1/s.lf;s.lf--;});
+}
+
+function drwF(px) {
+  const f=FC[px]; if(!f||!f.c.width) return;
+  const{c:cv,x:ctx}=f, W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+
+  // ── Background gradient (light)
+  const bg=ctx.createLinearGradient(0,0,W,0);
+  bg.addColorStop(0,'#e8edf5');
+  bg.addColorStop(0.5,'#f0f3f8');
+  bg.addColorStop(1,'#e8edf5');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+  const dpr=devicePixelRatio;
+  // Zone boundaries in fraction of bar (0=left=-50¢, 1=right=+50¢)
+  // cent → x position: x = (cent+50)/100 * W
+  const c2x = c => (c+50)/100*W;
+
+  // ── Color zones
+  const zones=[
+    {from:-50,to:-15,color:'rgba(220,38,38,0.12)'},
+    {from:-15,to:-5, color:'rgba(234,179,8,0.15)'},
+    {from:-5, to:5,  color:'rgba(22,163,74,0.15)'},
+    {from:5,  to:15, color:'rgba(234,179,8,0.15)'},
+    {from:15, to:50, color:'rgba(220,38,38,0.12)'},
+  ];
+  zones.forEach(z=>{
+    ctx.fillStyle=z.color;
+    ctx.fillRect(c2x(z.from),0,c2x(z.to)-c2x(z.from),H);
+  });
+
+  // ── Tick marks at every 10 cents
+  for(let c=-50;c<=50;c+=10){
+    const x=c2x(c);
+    const isMajor=(c===0);
+    const isMinor5=(c%10===0&&c!==0);
+    ctx.strokeStyle = isMajor?'rgba(45,51,64,0.7)':'rgba(45,51,64,0.25)';
+    ctx.lineWidth = isMajor?2*dpr:1*dpr;
+    const tickH = isMajor?H*0.75:H*0.40;
+    ctx.beginPath();
+    ctx.moveTo(x,(H-tickH)/2);
+    ctx.lineTo(x,(H+tickH)/2);
+    ctx.stroke();
+  }
+  // Center line full height subtle
+  ctx.strokeStyle='rgba(200,164,74,0.15)';
+  ctx.lineWidth=1*dpr;
+  ctx.beginPath();ctx.moveTo(c2x(0),0);ctx.lineTo(c2x(0),H);ctx.stroke();
+
+  // ── History trail (smooth bezier line)
+  if(FH.length > 1){
+    // Convert FH positions (0-1 range) to cent values (-50 to +50)
+    const toPx = p => p*W; // p is already 0-1 mapped from cent
+    const toY  = (i,total) => H*0.5 + (Math.sin(i/total*Math.PI)*H*0.08); // subtle wave positioning
+
+    // Draw trail as fading polyline
+    for(let i=1;i<FH.length;i++){
+      const{p:p0,cl:cl0}=FH[i-1];
+      const{p:p1,cl:cl1}=FH[i];
+      const age=i/FH.length;
+      let r,g,b;
+      if(cl1==='tune'){r=62;g=201;b=138;}else if(cl1==='sharp'){r=224;g=79;b=79;}else{r=78;g=128;b=224;}
+      ctx.strokeStyle='rgba('+r+','+g+','+b+','+(age*0.55)+')';
+      ctx.lineWidth=(age*2.5)*dpr;
+      ctx.lineJoin='round'; ctx.lineCap='round';
+      const x0=toPx(p0), x1t=toPx(p1);
+      const y0=H/2, y1=H/2;
+      ctx.beginPath();
+      ctx.moveTo(x0,y0);
+      const cpx=(x0+x1t)/2;
+      ctx.bezierCurveTo(cpx,y0,cpx,y1,x1t,y1);
+      ctx.stroke();
+    }
+  }
+
+  // ── Current needle (vertical bar) + glow
+  if(FH.length>0){
+    const{p:cp,cl:cc}=FH[FH.length-1];
+    const nx=cp*W;
+    let r,g,b;
+    if(cc==='tune'){r=62;g=201;b=138;}else if(cc==='sharp'){r=224;g=79;b=79;}else{r=78;g=128;b=224;}
+
+    // Glow halo
+    const grdH=ctx.createRadialGradient(nx,H/2,0,nx,H/2,H*0.7);
+    grdH.addColorStop(0,'rgba('+r+','+g+','+b+',0.4)');
+    grdH.addColorStop(1,'rgba('+r+','+g+','+b+',0)');
+    ctx.fillStyle=grdH;
+    ctx.beginPath(); ctx.arc(nx,H/2,H*0.7,0,Math.PI*2); ctx.fill();
+
+    // Needle line
+    ctx.strokeStyle='rgb('+r+','+g+','+b+')';
+    ctx.lineWidth=3*dpr;
+    ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(nx, H*0.08);
+    ctx.lineTo(nx, H*0.92);
+    ctx.stroke();
+
+    // Needle cap dots
+    ctx.fillStyle='rgb('+r+','+g+','+b+')';
+    ctx.beginPath(); ctx.arc(nx,H*0.08,4*dpr,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(nx,H*0.92,4*dpr,0,Math.PI*2); ctx.fill();
+    // White center
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(nx,H/2,3*dpr,0,Math.PI*2); ctx.fill();
+
+    // ── In-tune spark particles
+    if(cc==='tune'){TF2++;if(TF2===FTH)spnS(nx,H/2);}else{TF2=0;}
+  }
+
+  // Particles
+  SP.forEach(s=>{
+    ctx.fillStyle='rgba(22,163,74,'+Math.max(0,s.a)+')';
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r*dpr,0,Math.PI*2); ctx.fill();
+  });
+  if(TF2>FTH&&Math.random()<0.13){
+    const cp2=FH[FH.length-1]?.p??0.5;
+    spnS(cp2*W+(Math.random()-.5)*28,H/2);
+  }
+}
+
+// ── KEYBOARD CANVAS ───────────────────────────────────────
+const KC = {};
+let lastAM = -1;
+
+function m2wi(midi) {
+  let c=0;
+  for(let m=21;m<midi;m++){if(!BI.has(((m%12)+12)%12))c++;}
+  return c;
+}
+function kbMet(W,H) { const wW=W/52; return{wW,bW:wW*0.62,bH:H*0.62}; }
+
+function drwKBon(px,am) {
+  const kc=KC[px]; if(!kc||!kc.c.width) return;
+  const{c:cv,x:ctx}=kc, W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H); ctx.fillStyle='#e8edf5'; ctx.fillRect(0,0,W,H);
+  const{wW,bW,bH}=kbMet(W,H);
+  const sm=mOf(selNI,selOct);
+  let wi=0;
+  // White keys
+  for(let midi=21;midi<=108;midi++){
+    const ni=((midi%12)+12)%12; if(BI.has(ni))continue;
+    const x=wi*wW, act=midi===am, isSel=midi===sm;
+    ctx.fillStyle=act?'rgba(22,163,74,0.25)':isSel?'rgba(37,99,235,0.15)':'#fafaf8';
+    ctx.fillRect(x+0.5,0.5,wW-1,H-1);
+    if(act){ctx.fillStyle='#16a34a';ctx.fillRect(x+1,H-7*devicePixelRatio,wW-2,6*devicePixelRatio);}
+    if(isSel&&!act){ctx.fillStyle='#2563eb';ctx.fillRect(x+1,H-5*devicePixelRatio,wW-2,4*devicePixelRatio);}
+    if(act){
+      const fs=Math.max(7,Math.min(11,wW*0.75))*devicePixelRatio;
+      ctx.fillStyle='#1e2330'; ctx.font=fs+'px DM Mono,monospace'; ctx.textAlign='center';
+      ctx.fillText(m2k(midi),x+wW/2,H-9*devicePixelRatio);
+    }
+    ctx.strokeStyle='rgba(180,190,210,0.8)'; ctx.lineWidth=0.5; ctx.strokeRect(x+0.5,0.5,wW-1,H-1);
+    wi++;
+  }
+  // Black keys
+  for(let midi=21;midi<=108;midi++){
+    const ni=((midi%12)+12)%12; if(!BI.has(ni))continue;
+    const wIdx=m2wi(midi), x=wIdx*wW-bW*0.5;
+    const act=midi===am, isSel=midi===sm;
+    ctx.fillStyle=act?'rgba(22,163,74,0.85)':isSel?'rgba(37,99,235,0.75)':'#2d3348';
+    ctx.fillRect(x,0,bW,bH);
+    if(act){
+      const fs=Math.max(6,Math.min(9,bW*0.6))*devicePixelRatio;
+      ctx.fillStyle='#ffffff'; ctx.font=fs+'px DM Mono,monospace'; ctx.textAlign='center';
+      ctx.fillText(m2k(midi),x+bW/2,bH-3*devicePixelRatio);
+    }
+    ctx.strokeStyle='rgba(0,0,0,0.2)'; ctx.lineWidth=0.5; ctx.strokeRect(x,0,bW,bH);
+  }
+  if(am>=21&&am<=108){
+    const pct=(am-21)/87;
+    ctx.fillStyle='#2563eb'; ctx.fillRect(pct*W-2,H-3,4,3);
+  }
+}
+
+function kbHit(canvas,cx,cy) {
+  const W=canvas.width, H=canvas.height;
+  const{wW,bW,bH}=kbMet(W,H);
+  const px=cx*devicePixelRatio, py=cy*devicePixelRatio;
+  for(let midi=21;midi<=108;midi++){
+    const ni=((midi%12)+12)%12; if(!BI.has(ni))continue;
+    const x=m2wi(midi)*wW-bW*0.5;
+    if(px>=x&&px<=x+bW&&py>=0&&py<=bH) return midi;
+  }
+  let wi=0;
+  for(let midi=21;midi<=108;midi++){
+    const ni=((midi%12)+12)%12; if(BI.has(ni))continue;
+    const x=wi*wW;
+    if(px>=x&&px<=x+wW) return midi;
+    wi++;
+  }
+  return -1;
+}
+
+function iKCs() {
+  ['p','l'].forEach(px => {
+    const canvas=document.getElementById(px+'-kc');
+    const wrap=document.getElementById(px+'-kw');
+    if(!canvas||!wrap) return;
+    KC[px]={c:canvas, x:canvas.getContext('2d'), w:wrap};
+    function ht(e) {
+      e.preventDefault();
+      const rect=canvas.getBoundingClientRect();
+      const src=e.touches?e.touches[0]:e;
+      const x=src.clientX-rect.left, y=src.clientY-rect.top;
+      const midi=kbHit(canvas,x,y);
+      if(midi<0||!kv(m2k(midi))) return;
+      const ni=((midi%12)+12)%12, oct=Math.floor(midi/12)-1;
+      selNI=ni; selOct=oct;
+      bldKS(); updOct(); rifI(); drawKB(lastAM);
+      const nm=NN[ni]+oct, k88=m2k(midi);
+      ['p','l'].forEach(o=>{
+        const l=document.getElementById(o+'-kl');
+        if(l) l.textContent='건반 '+k88+'  '+nm+'  → 기준음 설정됨';
+      });
+      showToast('기준음: '+nm+'  (건반 '+k88+')');
+    }
+    canvas.addEventListener('touchstart', ht, {passive:false});
+    canvas.addEventListener('click', ht);
+  });
+}
+
+function rszKC(px) {
+  const kc=KC[px]; if(!kc) return;
+  const{c:canvas,w:wrap}=kc;
+  const wr=wrap.getBoundingClientRect(); if(!wr.width) return;
+  canvas.style.width=wr.width+'px';
+  const h=wr.height||wrap.offsetHeight||Math.round(wr.width*8/52);
+  canvas.style.height=h+'px';
+  canvas.width=Math.round(wr.width*devicePixelRatio);
+  canvas.height=Math.round(h*devicePixelRatio);
+}
+
+function drawKB(am) { lastAM=am; ['p','l'].forEach(px=>drwKBon(px,am)); }
+function rszAll() { ['p','l'].forEach(px=>{rszFC(px);rszKC(px);}); }
+window.addEventListener('resize', ()=>{rszAll();drawKB(lastAM);});
+
+// ── METER UI ──────────────────────────────────────────────
+function setUI(px,nl,no,kn,fh,cs,cl,ss) {
+  const e=document.getElementById(px+'-nl'); if(!e) return;
+  e.textContent=nl; e.className='nltr '+cl;
+  document.getElementById(px+'-no').textContent=no;
+  document.getElementById(px+'-kn').textContent=kv(kn)?kn:'—';
+  document.getElementById(px+'-fr').innerHTML=fh;
+  const co=document.getElementById(px+'-co');
+  co.textContent=cs; co.className='covr '+cl;
+  document.getElementById(px+'-st').textContent=ss;
+}
+
+function bldNS(dm,co,cl) {
+  const df=etF(dm)*Math.pow(2,co/1200);
+  ['p','l'].forEach(px=>{
+    const strip=document.getElementById(px+'-ns'); if(!strip) return;
+    strip.innerHTML='';
+    for(let off=-2;off<=2;off++){
+      const m=dm+off; if(m<21||m>108) continue;
+      const ni=((m%12)+12)%12, oct=Math.floor(m/12)-1;
+      const k=m2k(m), tf2=tF(m,selSz.B);
+      const dist=1200*Math.log2(df/tf2);
+      const ds=(dist>=0?'+':'')+dist.toFixed(1)+'¢';
+      const div=document.createElement('div');
+      const nc=off===0?'cl '+(cl==='tune'?'':(cl==='sharp'?'sc':'fc')):'';
+      div.className='nnt '+nc;
+      const cc=off===0?cl:'';
+      div.innerHTML='<span class="nn">'+NN[ni]+'<sub style="font-size:7px">'+oct+'</sub></span>'
+                   +'<span class="nk">건반 '+k+'</span>'
+                   +'<span class="nc '+cc+'">'+ds+'</span>';
+      div.onclick=()=>{
+        selNI=ni; selOct=oct;
+        bldKS(); updOct(); rifI(); drawKB(lastAM);
+        showToast('기준음: '+NN[ni]+oct+'  (건반 '+k+')');
+      };
+      strip.appendChild(div);
+    }
+  });
+}
+
+function updM(freq) {
+  const midi=Math.round(69+12*Math.log2(freq/A4ref));
+  const ni=((midi%12)+12)%12, oct=Math.floor(midi/12)-1, k=m2k(midi);
+  const tf2=tF(midi,selSz.B), co=1200*Math.log2(freq/tf2);
+  const ab=Math.abs(co), cl=ab<3?'tune':co>0?'sharp':'flat';
+  const sg=co>=0?'+':'';
+  const cs=sg+co.toFixed(1)+' ¢';
+  const fh='감지 <em>'+freq.toFixed(2)+' Hz</em>  →  목표 <em>'+tf2.toFixed(2)+' Hz</em>';
+  const sm={tune:'✓ 정확합니다',sharp:'♯ 높습니다 — 줄을 풀어주세요',flat:'♭ 낮습니다 — 줄을 조여주세요'};
+  ['p','l'].forEach(px=>setUI(px,NN[ni],oct,k,fh,cs,cl,sm[cl]));
+  bldNS(midi,co,cl);
+  pshF(Math.min(Math.max(0.5+co/100,0),1),cl);
+  drawKB(midi);
+}
+
+// ── AUDIO ─────────────────────────────────────────────────
+async function stM() {
+  AC = new(window.AudioContext||window.webkitAudioContext)();
+  MS = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+  const src=AC.createMediaStreamSource(MS);
+  AN=AC.createAnalyser(); AN.fftSize=BUF; AN.smoothingTimeConstant=0;
+  src.connect(AN); tick();
+}
+function spM() {
+  cancelAnimationFrame(RI);
+  if(MS) MS.getTracks().forEach(t=>t.stop());
+  if(AC) AC.close();
+  rstD();
+}
+function rstD() {
+  ['p','l'].forEach(px=>{
+    setUI(px,'—','','—','대기 중…','— ¢','','마이크를 시작하세요');
+    const s=document.getElementById(px+'-ns'); if(s) s.innerHTML='';
+    const l=document.getElementById(px+'-kl'); if(l) l.textContent='—';
+    const fc=FC[px]; if(fc) fc.x.clearRect(0,0,fc.c.width,fc.c.height);
+  });
+  FH=[]; SP=[]; TF2=0; drawKB(-1);
+}
+
+function tick() {
+  RI=requestAnimationFrame(tick);
+  const buf=new Float32Array(AN.fftSize);
+  AN.getFloatTimeDomainData(buf);
+  stpS(); drwF('p'); drwF('l');
+  const freq=acor(buf,AC.sampleRate);
+  if(freq===-1){
+    ['p','l'].forEach(px=>{const s=document.getElementById(px+'-st');if(s)s.textContent='소리를 감지하는 중…';});
+    return;
+  }
+  updM(freq);
+}
+
+function acor(buf,sr) {
+  const size = buf.length;
+  let rms = 0;
+  for(let i=0;i<size;i++) rms += buf[i]*buf[i];
+  rms = Math.sqrt(rms/size);
+  if(rms < 0.003) return -1;
+
+  // Normalize
+  let peak = 0;
+  for(let i=0;i<size;i++) if(Math.abs(buf[i])>peak) peak=Math.abs(buf[i]);
+  if(peak < 0.001) return -1;
+  const norm = new Float32Array(size);
+  const inv = 1/peak;
+  for(let i=0;i<size;i++) norm[i] = buf[i]*inv;
+
+  // YIN difference function d(tau)
+  // d(tau) = sum( (x[j] - x[j+tau])^2 ) for j=0..W-tau
+  const W = Math.floor(size/2);
+  const d = new Float32Array(W);
+  d[0] = 0;
+  for(let tau=1;tau<W;tau++){
+    let s=0;
+    for(let j=0;j<W;j++){
+      const diff = norm[j] - norm[j+tau];
+      s += diff*diff;
+    }
+    d[tau] = s;
+  }
+
+  // Cumulative mean normalized difference function (CMNDF)
+  const cmndf = new Float32Array(W);
+  cmndf[0] = 1;
+  let runSum = 0;
+  for(let tau=1;tau<W;tau++){
+    runSum += d[tau];
+    cmndf[tau] = runSum>0 ? d[tau]*tau/runSum : 1;
+  }
+
+  // Piano A0=27.5Hz, C8=4186Hz → tau range in samples
+  const tauMax = Math.floor(sr/27.5);
+  const tauMin = Math.floor(sr/4300);
+
+  // Find first tau where cmndf < threshold (0.10), then take global minimum within small window
+  const threshold = 0.10;
+  let T0 = -1;
+  const limit = Math.min(W-1, tauMax);
+  for(let tau=Math.max(2,tauMin);tau<=limit;tau++){
+    if(cmndf[tau] < threshold){
+      // Local minimum search
+      let best = tau;
+      while(best+1<=limit && cmndf[best+1]<cmndf[best]) best++;
+      T0 = best;
+      break;
+    }
+  }
+  // Fallback: global minimum in valid range
+  if(T0===-1){
+    let minV=Infinity;
+    for(let tau=Math.max(2,tauMin);tau<=limit;tau++){
+      if(cmndf[tau]<minV){minV=cmndf[tau];T0=tau;}
+    }
+    if(minV > 0.35) return -1; // too noisy
+  }
+  if(T0 < 2) return -1;
+
+  // Parabolic interpolation for sub-sample precision
+  if(T0>1 && T0<W-1){
+    const x1=cmndf[T0-1], x2=cmndf[T0], x3=cmndf[T0+1];
+    const a=(x1+x3-2*x2)/2, bv=(x3-x1)/2;
+    if(a>0) T0 -= bv/(2*a);
+  }
+
+  const freq = sr/T0;
+  if(freq<25 || freq>4300) return -1;
+  return freq;
+}
+
+// ── START ─────────────────────────────────────────────────
+async function togM() {
+  if(!isRun){
+    try{
+      await stM(); isRun=true;
+      ['p','l'].forEach(px=>{const b=document.getElementById(px+'-sb');b.textContent='⏹ 마이크 중지';b.classList.add('on');});
+    }catch(e){
+      alert('마이크 접근 권한이 필요합니다.\n브라우저 설정에서 허용해 주세요.');
+    }
+  }else{
+    spM(); isRun=false;
+    ['p','l'].forEach(px=>{const b=document.getElementById(px+'-sb');b.textContent='🎹 마이크 시작';b.classList.remove('on');});
+  }
+}
+document.getElementById('p-sb').onclick=togM;
+document.getElementById('l-sb').onclick=togM;
+
+// ── INHARMONICITY CURVE ───────────────────────────────────
+function drawInhCurve(sz) {
+  const cv = document.getElementById('inh-canvas');
+  const wrap = cv.parentElement;
+  const W = Math.min(wrap.offsetWidth - 40, 520);
+  const H = 340;
+  cv.width  = W * devicePixelRatio;
+  cv.height = H * devicePixelRatio;
+  cv.style.width  = W + 'px';
+  cv.style.height = H + 'px';
+  const ctx = cv.getContext('2d');
+  const dpr = devicePixelRatio;
+  ctx.scale(dpr, dpr);
+
+  const PAD = {t:30, r:24, b:48, l:52};
+  const CW = W - PAD.l - PAD.r;
+  const CH = H - PAD.t - PAD.b;
+
+  // Background
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+
+  // Grid
+  ctx.strokeStyle='rgba(180,190,210,0.5)'; ctx.lineWidth=1;
+  // Horizontal grid: stretch -30 to +30 cents
+  const stretchMin=-30, stretchMax=30;
+  for(let sc=stretchMin;sc<=stretchMax;sc+=10){
+    const y=PAD.t+CH-(sc-stretchMin)/(stretchMax-stretchMin)*CH;
+    ctx.beginPath(); ctx.moveTo(PAD.l,y); ctx.lineTo(PAD.l+CW,y); ctx.stroke();
+    ctx.fillStyle='rgba(45,51,64,0.5)'; ctx.font=`${9*dpr/dpr}px DM Mono,monospace`;
+    ctx.textAlign='right'; ctx.fillText((sc>=0?'+':'')+sc+'¢', PAD.l-6, y+3);
+  }
+  // Vertical grid: key 1-88
+  for(let k=1;k<=88;k+=11){
+    const x=PAD.l+(k-1)/87*CW;
+    ctx.beginPath(); ctx.moveTo(x,PAD.t); ctx.lineTo(x,PAD.t+CH); ctx.stroke();
+    ctx.fillStyle='rgba(45,51,64,0.4)'; ctx.textAlign='center';
+    ctx.fillText(k, x, PAD.t+CH+14);
+  }
+  ctx.fillStyle='rgba(45,51,64,0.4)'; ctx.textAlign='center';
+  ctx.fillText(88, PAD.l+CW, PAD.t+CH+14);
+
+  // Axis labels
+  ctx.fillStyle='rgba(45,51,64,0.6)'; ctx.font=`9px DM Mono,monospace`;
+  ctx.textAlign='center';
+  ctx.fillText('건반 번호', PAD.l+CW/2, H-6);
+  ctx.save(); ctx.translate(12, PAD.t+CH/2); ctx.rotate(-Math.PI/2);
+  ctx.textAlign='center'; ctx.fillText('스트레치 (cents)', 0, 0); ctx.restore();
+
+  // Zero line highlight
+  const y0=PAD.t+CH-(0-stretchMin)/(stretchMax-stretchMin)*CH;
+  ctx.strokeStyle='rgba(45,51,64,0.25)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(PAD.l,y0); ctx.lineTo(PAD.l+CW,y0); ctx.stroke();
+
+  // Draw curves for ALL sizes (faded) then highlight selected
+  PSZ.forEach(s => {
+    const isSelected = s.id === sz.id;
+    ctx.beginPath();
+    for(let k=1;k<=88;k++){
+      const m=k+20; // midi = key+20
+      const sc=sC(m,s.B);
+      const x=PAD.l+(k-1)/87*CW;
+      const y=PAD.t+CH-(Math.max(stretchMin,Math.min(stretchMax,sc))-stretchMin)/(stretchMax-stretchMin)*CH;
+      k===1?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    if(isSelected){
+      ctx.strokeStyle='#2563eb'; ctx.lineWidth=2.5; ctx.stroke();
+      // Dot at reference key (A4 = key 49)
+      const mRef=49+20, scRef=sC(mRef,s.B);
+      const xRef=PAD.l+48/87*CW;
+      const yRef=PAD.t+CH-(Math.max(stretchMin,Math.min(stretchMax,scRef))-stretchMin)/(stretchMax-stretchMin)*CH;
+      ctx.fillStyle='#2563eb'; ctx.beginPath(); ctx.arc(xRef,yRef,5,0,Math.PI*2); ctx.fill();
+    } else {
+      ctx.strokeStyle='rgba(150,165,195,0.35)'; ctx.lineWidth=1; ctx.stroke();
+    }
+  });
+
+  // Legend
+  let lx=PAD.l, ly=PAD.t-12;
+  PSZ.forEach(s=>{
+    const isSelected=s.id===sz.id;
+    ctx.fillStyle=isSelected?'#2563eb':'rgba(150,165,195,0.6)';
+    ctx.font=`${isSelected?'bold ':''  }9px DM Mono,monospace`;
+    ctx.textAlign='left';
+    ctx.fillText(s.name+(isSelected?' ◀':''), lx, ly);
+    lx+=ctx.measureText(s.name+(isSelected?' ◀':'')).width+12;
+    if(lx>W-60){lx=PAD.l;ly+=13;}
+  });
+}
+
+function showInhOverlay(sz) {
+  const ov = document.getElementById('inh-overlay');
+  document.getElementById('inh-ov-title').textContent = sz.name + ' — 인하모니시티 조율 곡선';
+  document.getElementById('inh-ov-sub').textContent = 'B ≈ ' + sz.lbl + '  |  ' + sz.desc;
+  ov.classList.add('show');
+  setTimeout(()=>drawInhCurve(sz), 30);
+}
+
+document.getElementById('inh-overlay').addEventListener('click', ()=>{
+  document.getElementById('inh-overlay').classList.remove('show');
+});
+
+// ── A4 PITCH ──────────────────────────────────────────────
+function updA4(val) {
+  val = parseFloat(val);
+  if(isNaN(val)||val<435||val>450) return;
+  A4ref = val;
+  ['p','l'].forEach(px => {
+    const inp = document.getElementById(px+'-a4');
+    if(inp && parseFloat(inp.value)!==val) inp.value = val;
+  });
+  rifI();
+  showToast('A4 기준: ' + val.toFixed(1) + ' Hz');
+}
+['p','l'].forEach(px => {
+  const inp = document.getElementById(px+'-a4');
+  if(!inp) return;
+  function applyA4(){
+    let v=parseFloat(inp.value);
+    if(isNaN(v)||v==='') v=442;
+    v=Math.min(450,Math.max(435,Math.round(v*2)/2));
+    inp.value=v;
+    updA4(v);
+  }
+  inp.addEventListener('change', applyA4);
+  inp.addEventListener('blur',   applyA4);
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ applyA4(); inp.blur(); } });
+  inp.addEventListener('input', ()=>{
+    let v=parseFloat(inp.value);
+    if(!isNaN(v)&&v>=435&&v<=450) { A4ref=v; rifI(); }
+  });
+});
+
+// ── INIT ──────────────────────────────────────────────────
+iFCs(); iKCs(); bldSG(); bldKS(); updOct(); rifI(); chkOri();
+setTimeout(()=>{ rszAll(); drawKB(-1); }, 200);
+</script>
+</body>
+</html>
